@@ -64,7 +64,9 @@ const TimelineGrid = observer(
 
       if (
         e.dataTransfer?.items?.[0]?.kind === 'file' &&
-        e.dataTransfer.items[0].type.startsWith('audio/')
+        (e.dataTransfer.items[0].type.startsWith('audio/') ||
+          e.dataTransfer.items[0].type.startsWith('video/') ||
+          e.dataTransfer.items[0].type.startsWith('image/'))
       ) {
         setIsDraggingOver(true);
       }
@@ -80,28 +82,21 @@ const TimelineGrid = observer(
       setIsDraggingOver(false);
 
       const files = Array.from(e.dataTransfer.files || []).filter(file =>
-        file.type.startsWith('audio/')
+        file.type.startsWith('audio/') ||
+        file.type.startsWith('image/') ||
+        file.type.startsWith('video/')
       );
 
       if (!files.length) return;
 
       try {
         const gridRect = gridRef.current.getBoundingClientRect();
-        const dropPositionX = (e.clientX - gridRect.left) / gridRect.width;
-        const timePosition = store.maxTime * dropPositionX;
+        const dropPositionX = Math.max(0, Math.min(1, (e.clientX - gridRect.left) / gridRect.width));
+        const timePosition = store.maxTime > 0 ? store.maxTime * dropPositionX : 0;
 
         const allElements = store.editorElements;
 
         const findTargetRow = () => {
-          const voiceoverElements = allElements.filter(
-            el => el.type === 'audio' && el.audioType === 'voiceover'
-          );
-
-          if (voiceoverElements.length > 0) {
-            const voiceoverRows = new Set(voiceoverElements.map(el => el.row));
-            return Math.max(...Array.from(voiceoverRows)) + 1;
-          }
-
           const usedRows =
             allElements.length > 0
               ? new Set(allElements.map(el => el.row))
@@ -110,13 +105,14 @@ const TimelineGrid = observer(
           return usedRows.size > 0 ? Math.max(...Array.from(usedRows)) + 1 : 0;
         };
 
-        let targetRow = findTargetRow();
-
-        while (allElements.some(el => el.row === targetRow)) {
-          targetRow++;
-        }
+        const targetRow = findTargetRow();
 
         for (const file of files) {
+          try {
+            await store.handleMediaImport(file, timePosition, targetRow);
+          } catch (error) {
+            console.error('Failed to import media', error);
+          }
         }
       } catch (error) {
         console.error('Drag and drop processing error:', error);
