@@ -361,15 +361,15 @@ const TimelineRow = observer(
 
         const selectedElements =
           store?.selectedElements &&
-          Object.keys(store.selectedElements).length > 0
+            Object.keys(store.selectedElements).length > 0
             ? Object.values(store.selectedElements)
-                .filter(selected => selected && selected.id)
-                .map(selected =>
-                  store.editorElements.find(
-                    element => element.id === selected.id
-                  )
+              .filter(selected => selected && selected.id)
+              .map(selected =>
+                store.editorElements.find(
+                  element => element.id === selected.id
                 )
-                .filter(Boolean)
+              )
+              .filter(Boolean)
             : [];
 
         const draggedElementIsSelected = selectedElements.some(
@@ -401,9 +401,9 @@ const TimelineRow = observer(
             Math.min(
               store.maxTime,
               store.ghostState.initialElementStarts[
-                store.ghostState.selectedElements.findIndex(
-                  el => el.id === draggedElement.id
-                )
+              store.ghostState.selectedElements.findIndex(
+                el => el.id === draggedElement.id
+              )
               ] + deltaTime
             )
           );
@@ -443,7 +443,7 @@ const TimelineRow = observer(
               initialClientOffset.x -
               hoverBoundingRect.left -
               (draggedElement.timeFrame.start / store.maxTime) *
-                hoverBoundingRect.width,
+              hoverBoundingRect.width,
           };
         }
 
@@ -562,7 +562,7 @@ const TimelineRow = observer(
                 Math.min(
                   store.maxTime,
                   store.ghostState.initialElementStarts[draggedIndex] +
-                    deltaTime
+                  deltaTime
                 )
               );
 
@@ -1676,13 +1676,11 @@ const TimelineRow = observer(
 
       return (
         <div
-          className={`${styles.rowDragHandle} ${
-            store.ghostState.dragOverRowIndex === rowIndex
-              ? styles.dragOver
-              : ''
-          } ${
-            store.ghostState.draggedRowIndex === rowIndex ? styles.dragging : ''
-          }`}
+          className={`${styles.rowDragHandle} ${store.ghostState.dragOverRowIndex === rowIndex
+            ? styles.dragOver
+            : ''
+            } ${store.ghostState.draggedRowIndex === rowIndex ? styles.dragging : ''
+            }`}
           data-row-drag-handle
           onMouseDown={e => {
             if (!hasElements) return;
@@ -1888,91 +1886,33 @@ const TimelineRow = observer(
                 return;
               }
 
-              // Check if this is a React DnD operation (animation drop, etc.)
-              // React DnD uses 'application/json' and specific keys for its operations
+              // Check if this is a React DnD operation
               if (
                 e.dataTransfer?.types.includes('application/json') ||
                 e.dataTransfer?.types.some(type =>
                   type.startsWith('__REACT_DND_NATIVE_TYPE__')
                 )
               ) {
-                // This is a React DnD operation, don't handle it here
                 return;
               }
 
               const files = e.dataTransfer.files;
               if (files && files.length > 0) {
-                const file = files[0];
+                // Calculate drop time based on mouse X position
+                const rect = dropRef.current?.getBoundingClientRect();
+                let dropTime = store.currentTimeInMs;
+                if (rect) {
+                  const mouseX = e.clientX - rect.left;
+                  dropTime = (mouseX / rect.width) * store.maxTime;
+                  // Optional: Snap to grid could be added here
+                }
 
-                if (file.type.startsWith('audio/')) {
-                } else if (file.type.startsWith('image/')) {
+                for (let i = 0; i < files.length; i++) {
+                  const file = files[i];
                   try {
-                    const formData = new FormData();
-                    formData.append('image', file);
-
-                    const response = await uploadImage(formData);
-
-                    if (response) {
-                      store.shiftRowsDown(0);
-                      await store.addImageLocal({
-                        url: response.data.url,
-                        minUrl: response.data.minUrl,
-                        row: 0,
-                        startTime: 0,
-                      });
-                    }
+                    await store.handleMediaImport(file, dropTime, rowIndex);
                   } catch (error) {
-                    handleCatchError(error, 'Failed to upload image');
-                  }
-                } else if (file.type.startsWith('video/')) {
-                  try {
-                    // Handle video locally for immediate preview
-                    await store.handleVideoUpload(file);
-
-                    // Get video duration
-                    const duration = await new Promise(resolve => {
-                      const video = document.createElement('video');
-                      video.preload = 'metadata';
-                      video.onloadedmetadata = () => {
-                        resolve(video.duration * 1000); // Convert to milliseconds
-                      };
-                      video.src = URL.createObjectURL(file);
-                    });
-
-                    // Upload to AWS in the background
-                    const { url, key } = await uploadVideoToAWS(
-                      file,
-                      progress => {
-                        // Progress callback for video upload
-                      }
-                    );
-
-                    // Save video metadata
-                    const videoData = {
-                      key: key,
-                      s3Url: url,
-                      title: file.name,
-                      length: duration / 1000, // Convert back to seconds for saveVideoData
-                    };
-
-                    const saved = await saveVideoData(
-                      videoData,
-                      store.currentStoryId,
-                      user
-                    );
-
-                    // Update store with uploaded video
-                    store.handleVideoUploadFromUrl({
-                      url: url,
-                      title: file.name,
-                      key: key,
-                      duration: duration,
-                      row: 0,
-                      startTime: 0,
-                      isNeedLoader: false,
-                    });
-                  } catch (error) {
-                    handleCatchError(error, 'Failed to upload video');
+                    handleCatchError(error, error.message || 'Failed to add media');
                   }
                 }
               }
@@ -2013,13 +1953,12 @@ const TimelineRow = observer(
               drop(node);
               dropRef.current = node;
             }}
-            className={`${styles.timelineRow} ${
-              (isOver && canDrop) ||
+            className={`${styles.timelineRow} ${(isOver && canDrop) ||
               (isDraggingFile &&
                 (!rowType || areTypesCompatible(rowType, overlays[0]?.type)))
-                ? styles.rowHover
-                : ''
-            }`}
+              ? styles.rowHover
+              : ''
+              }`}
             data-testid="timeline-row"
             data-timeline-row={rowId}
             style={{
@@ -2269,89 +2208,32 @@ const TimelineRow = observer(
               return;
             }
 
-            // Check if this is a React DnD operation (animation drop, etc.)
-            // React DnD uses 'application/json' and specific keys for its operations
+            // Check if this is a React DnD operation
             if (
               e.dataTransfer?.types.includes('application/json') ||
               e.dataTransfer?.types.some(type =>
                 type.startsWith('__REACT_DND_NATIVE_TYPE__')
               )
             ) {
-              // This is a React DnD operation, don't handle it here
               return;
             }
 
             const files = e.dataTransfer.files;
             if (files && files.length > 0) {
-              const file = files[0];
+              // Calculate drop time based on mouse X position
+              const rect = dropRef.current?.getBoundingClientRect();
+              let dropTime = store.currentTimeInMs;
+              if (rect) {
+                const mouseX = e.clientX - rect.left;
+                dropTime = (mouseX / rect.width) * store.maxTime;
+              }
 
-              if (file.type.startsWith('audio/')) {
-              } else if (file.type.startsWith('image/')) {
+              for (let i = 0; i < files.length; i++) {
+                const file = files[i];
                 try {
-                  const formData = new FormData();
-                  formData.append('image', file);
-
-                  const response = await uploadImage(formData);
-
-                  if (response) {
-                    store.shiftRowsDown(rowIndex + 1);
-                    await store.addImageLocal({
-                      url: response.data.url,
-                      minUrl: response.data.minUrl,
-                      row: rowIndex + 1,
-                      startTime: 0,
-                    });
-                  }
+                  await store.handleMediaImport(file, dropTime, rowIndex + 1);
                 } catch (error) {
-                  handleCatchError(error, 'Failed to upload image');
-                }
-              } else if (file.type.startsWith('video/')) {
-                try {
-                  // Handle video locally for immediate preview
-                  await store.handleVideoUpload(file);
-
-                  // Get video duration
-                  const duration = await new Promise(resolve => {
-                    const video = document.createElement('video');
-                    video.preload = 'metadata';
-                    video.onloadedmetadata = () => {
-                      resolve(video.duration * 1000); // Convert to milliseconds
-                    };
-                    video.src = URL.createObjectURL(file);
-                  });
-
-                  // Upload to AWS in the background
-                  const { url, key } = await uploadVideoToAWS(
-                    file,
-                    progress => {
-                      // Handle progress if needed
-                    }
-                  );
-
-                  const videoData = {
-                    key: key,
-                    s3Url: url,
-                    title: file.name,
-                    length: duration / 1000, // Convert back to seconds for saveVideoData
-                  };
-
-                  const saved = await saveVideoData(
-                    videoData,
-                    store.currentStoryId,
-                    user
-                  );
-
-                  store.handleVideoUploadFromUrl({
-                    url: url,
-                    title: file.name,
-                    key: key,
-                    duration: duration,
-                    row: rowIndex + 1,
-                    startTime: 0,
-                    isNeedLoader: false,
-                  });
-                } catch (error) {
-                  handleCatchError(error, 'Failed to upload video');
+                  handleCatchError(error, error.message || 'Failed to add media');
                 }
               }
             }

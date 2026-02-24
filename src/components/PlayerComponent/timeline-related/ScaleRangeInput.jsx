@@ -363,7 +363,8 @@ export const ScaleRangeInput = observer(props => {
       });
 
     // Update thumb position when scale changes
-    const thumbElement = document.querySelector(`.${styles.thumb}`);
+    const thumbClass = styles.thumb ? CSS.escape(styles.thumb) : '';
+    const thumbElement = thumbClass ? document.querySelector(`.${thumbClass}`) : null;
     if (thumbElement) {
       thumbElement.style.transform = `translateX(${Math.round(
         getThumbPosition()
@@ -564,8 +565,8 @@ export const ScaleRangeInput = observer(props => {
     const hasPoint = Array.isArray(currentImages)
       ? currentImages.find(data => data.pointId !== null)
       : currentImages?.pointId
-      ? currentImages
-      : null;
+        ? currentImages
+        : null;
 
     // If we have an image with pointId, only use that one
     const imageToUse = hasPoint ? hasPoint.url : getImage();
@@ -604,7 +605,7 @@ export const ScaleRangeInput = observer(props => {
         })
       );
     } else {
-}
+    }
 
     return foundPoints.length ? foundPoints[0] : null;
   };
@@ -801,7 +802,7 @@ export const ScaleRangeInput = observer(props => {
           })
         );
       } else {
-}
+      }
     };
 
     window.addEventListener('findMatchingPoint', handleFindMatchingPoint);
@@ -841,9 +842,8 @@ export const ScaleRangeInput = observer(props => {
   }, []);
 
   // Create a unique ID for this tooltip
-  const tooltipId = `timeline-tooltip-${
-    props.id || Math.random().toString(36).substr(2, 9)
-  }`;
+  const tooltipId = `timeline-tooltip-${props.id || Math.random().toString(36).substr(2, 9)
+    }`;
 
   // Add effect to listen for rendering state changes
   useEffect(() => {
@@ -870,7 +870,7 @@ export const ScaleRangeInput = observer(props => {
     ) {
       // Check if we already have a saved scale in localStorage
       const savedScale = localStorage.getItem('timeline-scale');
-      
+
       if (!savedScale) {
         // Only calculate and set initial scale if there's no saved value
         const containerWidth = timelineContentRef.current.clientWidth;
@@ -920,11 +920,11 @@ export const ScaleRangeInput = observer(props => {
           mousePosition={
             isDragging
               ? {
-                  x:
-                    getThumbPosition() +
-                      canvasRef.current?.getBoundingClientRect().left || 0,
-                  y: (canvasRef.current?.getBoundingClientRect().top || 0) - 40,
-                }
+                x:
+                  getThumbPosition() +
+                  canvasRef.current?.getBoundingClientRect().left || 0,
+                y: (canvasRef.current?.getBoundingClientRect().top || 0) - 40,
+              }
               : mousePosition
           }
           formatTooltipTime={formatTooltipTime}

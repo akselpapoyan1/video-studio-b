@@ -268,7 +268,7 @@ const DraggableElement = ({
         element: element, // Pass the full element for ghost system
         initialClickOffset: initialClickOffset, // Store for later use
       };
-      
+
       return dragItem;
     },
     canDrag: () => true,
@@ -421,8 +421,8 @@ const DraggableElement = ({
             // Remove all animations for this element (like handleNoneClick in TransitionPanel)
             const animationsToRemove = store.animations.filter(
               anim =>
-                (anim.targetId === element.id || 
-                 (anim.targetIds && anim.targetIds.includes(element.id))) && 
+                (anim.targetId === element.id ||
+                  (anim.targetIds && anim.targetIds.includes(element.id))) &&
                 anim.type !== 'glTransition'
             );
             animationsToRemove.forEach(anim => {
@@ -431,9 +431,9 @@ const DraggableElement = ({
 
             // Remove animation elements from timeline
             const animationElements = store.editorElements.filter(
-              el => el.type === 'animation' && 
-                   (el.targetId === element.id || 
-                    (el.targetIds && el.targetIds.includes(element.id)))
+              el => el.type === 'animation' &&
+                (el.targetId === element.id ||
+                  (el.targetIds && el.targetIds.includes(element.id)))
             );
             animationElements.forEach(animEl => {
               store.removeEditorElement(animEl.id);
@@ -599,10 +599,9 @@ const DraggableElement = ({
     <div
       ref={node => dragRef(drop(node))}
       className={`${styles.draggableItem} 
-        ${
-          dragMonitorState && !store.ghostState.isDragging
-            ? styles.dragging
-            : ''
+        ${dragMonitorState && !store.ghostState.isDragging
+          ? styles.dragging
+          : ''
         } 
         ${isOver && canDrop ? styles.dropHover : ''}`}
       draggable={true}
@@ -877,15 +876,15 @@ const TimelineItem = observer(
       ? item.type === 'image' || item.type === 'imageUrl'
         ? styles.selectedImageBackground
         : item.type === 'transition'
-        ? styles.selectedTransitionBackground
-        : styles.selectedBackground
+          ? styles.selectedTransitionBackground
+          : styles.selectedBackground
       : item.type === 'image' || item.type === 'imageUrl'
-      ? styles.unselectedImageBackground
-      : item.type === 'text'
-      ? styles.unselectedTextBackground
-      : item.type === 'transition'
-      ? styles.unselectedTransitionBackground
-      : styles.unselectedBackground;
+        ? styles.unselectedImageBackground
+        : item.type === 'text'
+          ? styles.unselectedTextBackground
+          : item.type === 'transition'
+            ? styles.unselectedTransitionBackground
+            : styles.unselectedBackground;
 
     const handleDirectClick = e => {
       // Skip if this is a context menu event
@@ -899,6 +898,7 @@ const TimelineItem = observer(
       if (
         !isCutMode ||
         (item.type !== 'imageUrl' &&
+          item.type !== 'image' &&
           item.type !== 'audio' &&
           item.type !== 'video')
       ) {
@@ -923,20 +923,9 @@ const TimelineItem = observer(
         item.timeFrame.start +
         (item.timeFrame.end - item.timeFrame.start) * clickPercentage;
 
-      if (item.type === 'audio') {
-        handleSplitAudio(splitPoint);
-      } else if (item.type === 'imageUrl') {
-        handleSplitImage(splitPoint);
-      } else if (item.type === 'video') {
-        handleSplitVideo(splitPoint);
-      }
-    };
-
-    const handleSplitVideo = splitPoint => {
-      if (item.type === 'video') {
-        store.splitVideoElement(item, splitPoint);
-        setIsPopupVisible(false);
-      }
+      store.splitElement(item, splitPoint);
+      setIsCutMode(false);
+      setIsPopupVisible(false);
     };
 
     const togglePopUp = e => {
@@ -979,20 +968,6 @@ const TimelineItem = observer(
 
     const handleClickOutside = () => {
       setIsPopupVisible(false);
-    };
-
-    const handleSplitAudio = async splitPoint => {
-      if (item.type === 'audio') {
-        store.splitAudioElement(item, splitPoint);
-        setIsPopupVisible(false);
-      }
-    };
-
-    const handleSplitImage = splitPoint => {
-      if (item.type === 'imageUrl' || item.type === 'image') {
-        store.splitImageElement(item, splitPoint);
-        setIsPopupVisible(false);
-      }
     };
 
     const scene = scenes?.find(scene => scene._id === item.pointId);
@@ -1069,9 +1044,8 @@ const TimelineItem = observer(
         case 'audio':
           return (
             <div
-              className={`${styles.audioElement} ${styles.itemLabel} ${
-                item.isLoading ? styles.loadingAudio : ''
-              }`}
+              className={`${styles.audioElement} ${styles.itemLabel} ${item.isLoading ? styles.loadingAudio : ''
+                }`}
               data-timeline-item
               data-overlay-id={item.id}
             >
@@ -1095,9 +1069,8 @@ const TimelineItem = observer(
         case 'video':
           return (
             <div
-              className={`${styles.videoElement} ${styles.itemLabel} ${
-                item.isLoading ? styles.loadingVideo : ''
-              }`}
+              className={`${styles.videoElement} ${styles.itemLabel} ${item.isLoading ? styles.loadingVideo : ''
+                }`}
               data-timeline-item
               data-overlay-id={item.id}
             >
@@ -1118,7 +1091,7 @@ const TimelineItem = observer(
                       elementWidth / (item.properties?.thumbnails?.length || 1);
 
                     // Only render thumbnails that would be at least 28px wide
-                    if (thumbnailWidth < 0.5) return null;
+                    // if (thumbnailWidth < 0.5) return null;
 
                     return (
                       <img
@@ -1127,9 +1100,8 @@ const TimelineItem = observer(
                         alt=""
                         className={styles.thumbnail}
                         style={{
-                          width: `${
-                            100 / (item.properties?.thumbnails?.length || 1)
-                          }%`,
+                          width: `${100 / (item.properties?.thumbnails?.length || 1)
+                            }%`,
                         }}
                       />
                     );
@@ -1149,15 +1121,10 @@ const TimelineItem = observer(
               <div
                 className={styles.imageContainer}
                 style={{
-                  backgroundImage: `url(${
-                    item.properties?.minUrl || item.properties?.src || ''
-                  })`,
-                  backgroundSize:
-                    (item.properties?.width || 0) <
-                    (item.properties?.height || 0)
-                      ? rowHeight / 1.5
-                      : rowHeight / 1.5,
-                  backgroundPosition: 'start',
+                  backgroundImage: `url(${item.properties?.minUrl || item.properties?.src || ''
+                    })`,
+                  backgroundSize: 'auto 100%',
+                  backgroundPosition: 'left center',
                   backgroundRepeat: 'repeat-x',
                   outline:
                     item.subType === 'placeholder'
@@ -1849,9 +1816,8 @@ const TimelineItem = observer(
       <div
         onMouseUp={handleDirectClick}
         key={item.id}
-        className={`${styles.frameView} ${
-          isSelected ? styles.selectedItem : ''
-        } 
+        className={`${styles.frameView} ${isSelected ? styles.selectedItem : ''
+          } 
           timeline-item ${isCutMode ? styles.cutMode : ''} 
           ${isHighlighted ? styles.subtitleHighlight : ''}
           ${isSwapTarget ? styles.subtitleHighlight : ''}`}
@@ -1894,7 +1860,7 @@ const TimelineItem = observer(
 
             store.endMove();
           }}
-          onMouseDown={() => {}}
+          onMouseDown={() => { }}
           elementType={item.type}
           data-timeline-item
           onChange={value => {
@@ -1917,10 +1883,9 @@ const TimelineItem = observer(
         <div
           className={`${styles.dragableView} ${bgColorOnSelected}`}
           style={{
-            width: `${
-              ((item.timeFrame.end - item.timeFrame.start) / store.maxTime) *
+            width: `${((item.timeFrame.end - item.timeFrame.start) / store.maxTime) *
               100
-            }%`,
+              }%`,
             left: `${(item.timeFrame.start / store.maxTime) * 100}%`,
             top: 0,
             bottom: 0,
@@ -2010,7 +1975,7 @@ const TimelineItem = observer(
 
             store.endMove();
           }}
-          onMouseDown={() => {}}
+          onMouseDown={() => { }}
           onChange={value => {
             // When resize-ghost is active, DraggableElementView drives the ghost; skip real edits
             if (store.ghostState?.isResizing) return;
